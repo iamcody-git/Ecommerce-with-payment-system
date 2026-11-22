@@ -14,8 +14,6 @@ const authUser = (req, res, next) => {
 
     const token = authHeader.split(" ")[1];
 
-    console.log("Received Token:", token);
-
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     req.userId = decoded.id;
@@ -23,12 +21,14 @@ const authUser = (req, res, next) => {
     next();
 
   } catch (error) {
-
     console.log("Auth Error:", error.message);
 
-    return res.json({
+    return res.status(401).json({
       success: false,
-      message: "Invalid Token. Please login again."
+      message:
+        error.name === "TokenExpiredError"
+          ? "Session expired. Please log in again."
+          : "Invalid token. Please log in again.",
     });
   }
 };

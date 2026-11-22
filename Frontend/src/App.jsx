@@ -14,6 +14,7 @@ import KhaltiReturn from './pages/KhaltiReturn'
 import Contact from './pages/Contact'
 import Cart from './pages/Cart'
 import Footer from './components/Footer'
+import Chatbot from './components/Chatbot'
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -36,6 +37,7 @@ const App = () => {
         <Route path='/cart' element={<Cart/>} />
       </Routes>
       <Footer />
+      <Chatbot />
       
 
     </div>

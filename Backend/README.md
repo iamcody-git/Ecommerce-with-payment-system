@@ -61,3 +61,21 @@ References:
 
 - [eSewa ePay documentation](https://developer.esewa.com.np/)
 - [Smile Pant's Node.js/MongoDB guide](https://blog.smilepant.com/integrating-esewa-payment-gateway-with-node-js/)
+
+# Shopping assistant
+
+The storefront chat widget answers common delivery, payment, and order questions
+locally. Product searches and recommendations use cosine similarity over product
+names, descriptions, types, and brands. Other messages are sent to Google Gemini
+by the backend to generate a conversational answer.
+
+1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Put the key in `Backend/.env` as `GEMINI_API_KEY`. Do not add it to frontend
+   files or commit it. The optional `GEMINI_MODEL` setting defaults to
+   `gemini-3.8-flash`.
+3. Restart the backend. FAQ answers and catalog matching work without a Gemini
+   key, but generated AI replies require one.
+
+Chat messages and relevant product descriptions are sent to Gemini. The widget
+warns customers not to enter passwords, payment details, or other sensitive
+information.

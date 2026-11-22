@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 import productModel from "../models/productModel.js";
+import { getRecommendedProducts } from "../utils/productSimilarity.js";
 
 // Add Product
 export const addProduct = async (req, res) => {
@@ -88,6 +89,28 @@ export const singleProduct = async (req, res) => {
     res.json({ success: true, product });
   } catch (error) {
     console.error(error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Similar products ranked by content similarity
+export const recommendedProducts = async (req, res) => {
+  try {
+    const products = await productModel.find({}).lean();
+    const currentProduct = products.find(
+      (product) => String(product._id) === req.params.id
+    );
+
+    if (!currentProduct) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
+
+    res.json({
+      success: true,
+      products: getRecommendedProducts(products, currentProduct, 5),
+    });
+  } catch (error) {
+    console.error("Recommendation error:", error);
     res.status(500).json({ success: false, message: error.message });
   }
 };

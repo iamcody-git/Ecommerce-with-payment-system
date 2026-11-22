@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 
 // Create JWT Token
 const createToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "30d" });
 };
 
 // ----------------------
@@ -104,7 +104,7 @@ const adminLogin = async (req, res) => {
       const token = jwt.sign(
         { role: "admin", email },
         process.env.JWT_SECRET,
-        { expiresIn: "7d" }
+        { expiresIn: "30d" }
       );
 
       res.json({ success: true, token });
