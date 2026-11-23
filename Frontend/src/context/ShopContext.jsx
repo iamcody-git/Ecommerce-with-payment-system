@@ -59,9 +59,22 @@ const ShopContextProvider = ({ children }) => {
 
   // Add item to cart
   const addToCart = async (itemId) => {
+    const product = products.find((item) => String(item._id) === String(itemId));
+    const availableStock = Math.max(0, Number(product?.stock) || 0);
+    const currentQuantity = Number(cartItem[itemId]) || 0;
+    if (!product || currentQuantity >= availableStock) {
+      toast.error(
+        availableStock === 0
+          ? "This product is out of stock."
+          : `Only ${availableStock} unit(s) are available.`
+      );
+      return;
+    }
+
+    const previousCart = cartItem;
     let CartData = { ...cartItem };
 
-    CartData[itemId] = (CartData[itemId] || 0) + 1;
+    CartData[itemId] = currentQuantity + 1;
 
     setCartItem(CartData);
 
@@ -77,13 +90,23 @@ const ShopContextProvider = ({ children }) => {
         );
       } catch (err) {
         console.error(err);
-        toast.error("Failed to add to cart");
+        setCartItem(previousCart);
+        toast.error(err.response?.data?.message || "Failed to add to cart");
       }
     }
   };
 
   // Update quantity
   const updateQuantity = async (itemId, quantity) => {
+    const product = products.find((item) => String(item._id) === String(itemId));
+    if (quantity >= 1 && quantity > (Number(product?.stock) || 0)) {
+      toast.error(
+        `Only ${Number(product?.stock) || 0} unit(s) are available.`
+      );
+      return;
+    }
+
+    const previousCart = cartItem;
     let CartData = { ...cartItem };
 
     if (quantity < 1) {
@@ -103,7 +126,8 @@ const ShopContextProvider = ({ children }) => {
         );
       } catch (err) {
         console.error(err);
-        toast.error("Failed to update cart");
+        setCartItem(previousCart);
+        toast.error(err.response?.data?.message || "Failed to update cart");
       }
     }
   };

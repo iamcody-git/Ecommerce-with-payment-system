@@ -138,6 +138,10 @@ const Order = ({ token }) => {
                 <option value="Shipped">Shipped</option>
                 <option value="Out for delivery">Out for delivery</option>
                 <option value="Delivered">Delivered</option>
+                {!order.payment &&
+                  !["Shipped", "Out for delivery", "Delivered"].includes(order.status) && (
+                    <option value="Cancelled">Cancelled</option>
+                  )}
               </select>
               <button
                 onClick={() => deleteOrder(order._id, order.status)}

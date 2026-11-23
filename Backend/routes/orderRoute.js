@@ -3,6 +3,7 @@ import {
   placeOrder,
   initiateEsewaPayment,
   verifyEsewaPayment,
+  cancelOrder,
   initiateKhaltiPayment,
   verifyKhaltiPayment,
   userOrders,
@@ -19,6 +20,7 @@ const orderRouter = express.Router();
 orderRouter.post("/list", adminAuth, allOrder);
 orderRouter.post("/status", adminAuth, updateStatus);
 orderRouter.delete("/remove/:id", adminAuth, deleteOrder);
+orderRouter.post("/cancel", authUser, cancelOrder);
 
 // payment feature
 orderRouter.post("/place", authUser, placeOrder);

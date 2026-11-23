@@ -72,3 +72,21 @@ requests return catalog products marked with the `bestseller` flag. It does not
 generate open-ended responses; unsupported questions receive guidance on what
 the assistant can help with. Chat messages are not sent to an external AI
 service.
+
+# Inventory intelligence
+
+The admin Inventory page records stock receipts and corrections, displays stock
+movement history, and reports reorder recommendations. Existing products with
+no stock value are treated as having zero stock; set their counted quantity in
+admin before selling them. New products also begin at zero.
+
+The reorder point is `ceil((units sold in the last 10 days / 10) × lead time
+days + safety stock)`. New products default to a 7-day lead time and 5 units of
+safety stock; admins can edit both per product. Products averaging at least 10
+units/day are fast-moving, and products with no sales in the window are
+slow-moving.
+
+Checkout reserves stock atomically so concurrent orders cannot oversell. A
+completed payment turns the reservation into a sale; failed or cancelled
+orders release the reserved units. Stock changes and order reservations are
+recorded in movement history.

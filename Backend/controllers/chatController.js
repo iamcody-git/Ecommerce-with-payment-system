@@ -16,6 +16,7 @@ const toPublicProduct = (product) => ({
   type: product.type || product.category || "",
   brand: product.brand || product.subCategory || "",
   price: product.price,
+  stock: Number(product.stock) || 0,
   image: Array.isArray(product.image) ? product.image.slice(0, 1) : [],
 });
 

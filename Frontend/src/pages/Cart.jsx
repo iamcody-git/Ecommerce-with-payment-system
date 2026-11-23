@@ -28,6 +28,12 @@ const Cart = () => {
     );
     return Boolean(product);
   });
+  const hasUnavailableQuantity = visibleLines.some((item) => {
+    const product = products.find(
+      (p) => String(p._id) === String(item._id)
+    );
+    return item.quantity > (Number(product?.stock) || 0);
+  });
 
   return (
     <div className="border-t pt-14">
@@ -61,6 +67,11 @@ const Cart = () => {
               <div>
                 <p className="text-xs sm:text-lg font-medium">{product.name}</p>
                 <p>Quantity: {item.quantity}</p>
+                {item.quantity > (Number(product.stock) || 0) && (
+                  <p className="mt-1 text-sm font-medium text-red-600">
+                    Only {Number(product.stock) || 0} unit(s) available.
+                  </p>
+                )}
                 <p className="mt-2">
                   {currency}
                   {product.price}
@@ -70,7 +81,9 @@ const Cart = () => {
             <input
               type="number"
               min={1}
+              max={Number(product.stock) || 0}
               value={item.quantity}
+              disabled={!(Number(product.stock) > 0)}
               className="border max-w-10 px-1 sm:px-1 py-1"
               onChange={(e) => updateQuantity(item._id, Number(e.target.value))}
             />
@@ -87,10 +100,16 @@ const Cart = () => {
       <div className="flex justify-end my-20">
         <div className="w-full sm:w-[450px]">
           <CartTotal />
+          {hasUnavailableQuantity && (
+            <p className="mt-4 text-sm text-red-600">
+              Update or remove unavailable quantities before checkout.
+            </p>
+          )}
           <div className="w-full text-end mt-0">
             <button
               onClick={() => navigate("/place-orders")}
-              className="bg-black text-white text-sm my-8 px-4 py-3 cursor-pointer"
+              disabled={hasUnavailableQuantity}
+              className="bg-black text-white text-sm my-8 px-4 py-3 cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-400"
             >
               Checkout
             </button>

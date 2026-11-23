@@ -7,6 +7,7 @@ import Add from "./pages/Add";
 import List from "./pages/List";
 import Order from "./pages/Order";
 import Login from "./components/Login";
+import Inventory from "./pages/Inventory";
 import { ToastContainer } from "react-toastify";
 import { assets as frontendAssets } from "../../Frontend/src/assets/assets";
 
@@ -45,8 +46,8 @@ const App = () => {
                           Welcome to Admin Portal
                         </h1>
                         <p className="text-gray-600">
-                          Use the sidebar to manage products and view customer
-                          orders.
+                          Use the sidebar to manage products, inventory, and
+                          customer orders.
                         </p>
                       </div>
 
@@ -63,6 +64,7 @@ const App = () => {
                 <Route path="/add" element={<Add token={token} />} />
                 <Route path="/list" element={<List token={token} />} />
                 <Route path="/orders" element={<Order token={token} />} />
+                <Route path="/inventory" element={<Inventory token={token} />} />
               </Routes>
             </div>
           </div>

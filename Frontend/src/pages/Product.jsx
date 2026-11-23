@@ -47,15 +47,25 @@ const Product = () => {
             {currency}
             {productData.price}
           </p>
+          <p
+            className={`mt-3 font-medium ${
+              Number(productData.stock) > 0 ? "text-green-700" : "text-red-600"
+            }`}
+          >
+            {Number(productData.stock) > 0
+              ? `${productData.stock} unit(s) available`
+              : "Out of stock"}
+          </p>
           <p className="mt-5 text-gray-600 leading-relaxed text-justify">
             {productData.description}
           </p>
 
           <button
             onClick={() => addToCart(productData._id)}
-            className="bg-black text-white mt-8 px-8 py-3 text-sm"
+            disabled={!(Number(productData.stock) > 0)}
+            className="bg-black text-white mt-8 px-8 py-3 text-sm disabled:cursor-not-allowed disabled:bg-gray-400"
           >
-            ADD TO CART
+            {Number(productData.stock) > 0 ? "ADD TO CART" : "OUT OF STOCK"}
           </button>
         </div>
       </div>

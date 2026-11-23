@@ -177,6 +177,11 @@ const Add = ({ token }) => {
         <label htmlFor="bestseller">Add to bestseller</label>
       </div>
 
+      <p className="text-sm text-gray-500">
+        New products start with zero stock. Set the available quantity in Inventory
+        before making them available to customers.
+      </p>
+
       <button
         type="submit"
         className="w-28 py-3 text-white bg-black rounded-lg cursor-pointer hover:bg-amber-900"

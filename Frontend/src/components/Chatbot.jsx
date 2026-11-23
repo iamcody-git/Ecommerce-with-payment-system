@@ -125,7 +125,10 @@ const Chatbot = () => {
                             <span className="block truncate text-xs font-medium">
                               {product.name}
                             </span>
-                            <span className="text-xs">Rs. {product.price}</span>
+                            <span className="block text-xs">
+                              Rs. {product.price} ·{" "}
+                              {product.stock > 0 ? "In stock" : "Out of stock"}
+                            </span>
                           </span>
                         </Link>
                       ))}

@@ -13,12 +13,29 @@ const EsewaReturn = () => {
   useEffect(() => {
     const data = params.get("data");
     const status = params.get("status");
+    const orderId = params.get("orderId");
     const token = localStorage.getItem("token");
 
     if (status === "failed" || !data) {
-      const message = "eSewa payment was not completed.";
-      setStatusText(message);
-      toast.error(message);
+      (async () => {
+        let message = "eSewa payment was not completed.";
+        if (status === "failed" && orderId && token) {
+          try {
+            await axios.post(
+              `${backendUrl}/api/order/cancel`,
+              { orderId },
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            message += " Reserved stock has been released.";
+          } catch (error) {
+            message += ` Please contact the store to release the reservation: ${
+              error.response?.data?.message || error.message
+            }`;
+          }
+        }
+        setStatusText(message);
+        toast.error(message);
+      })();
       return;
     }
 

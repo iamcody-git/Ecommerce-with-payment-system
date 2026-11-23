@@ -2,18 +2,25 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import productModel from "../models/productModel.js";
+import {
+  commitOrderInventory,
+  getValidatedOrderItems,
+  releaseOrderInventory,
+  reserveOrderInventory,
+} from "../utils/orderInventory.js";
+
+const ESEWA_DELIVERY_FEE = 100;
 
 // placing order using COD method
 export const placeOrder = async (req, res) => {
+  let newOrder;
   try {
     const userId = req.userId; // ← use middleware value
-    const { items, amount, address } = req.body;
-
-    console.log("Received Order Data:", { userId, items, amount, address });
-
-    if (!items || items.length === 0) {
-      return res.json({ success: false, message: "No items in the order" });
-    }
+    const { address } = req.body;
+    const items = await getValidatedOrderItems(req.body?.items);
+    const amount =
+      items.reduce((total, item) => total + item.price * item.quantity, 0) +
+      ESEWA_DELIVERY_FEE;
 
     const orderData = {
       userId,
@@ -26,20 +33,33 @@ export const placeOrder = async (req, res) => {
       date: Date.now(),
     };
 
-    const newOrder = await orderModel.create(orderData);
-    console.log("Order created:", newOrder);
+    newOrder = await orderModel.create(orderData);
+    await reserveOrderInventory(newOrder);
 
     // clear user's cart
     await userModel.findByIdAndUpdate(userId, { cartData: {} });
 
-    res.json({ success: true, message: "Order placed", order: newOrder });
+    return res.json({ success: true, message: "Order placed", order: newOrder });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    if (newOrder) {
+      try {
+        await releaseOrderInventory(
+          newOrder._id,
+          "Order could not be completed"
+        );
+      } catch (releaseError) {
+        console.error("Could not release stock for failed order:", releaseError);
+      }
+      await orderModel.findByIdAndDelete(newOrder._id);
+    }
+    console.error("Could not place cash-on-delivery order:", error);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
-const ESEWA_DELIVERY_FEE = 100;
 const ESEWA_SIGNED_FIELDS =
   "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names";
 
@@ -57,6 +77,7 @@ const signEsewaFields = (fields, secret) =>
 const toEsewaPaisa = (amount) => Math.round(Number(amount) * 100);
 
 export const initiateEsewaPayment = async (req, res) => {
+  let order;
   try {
     const userId = req.userId;
     const { items, address } = req.body;
@@ -141,7 +162,7 @@ export const initiateEsewaPayment = async (req, res) => {
       process.env.FRONTEND_URL || "http://localhost:5173"
     ).replace(/\/$/, "");
     const totalAmount = (totalAmountPaisa / 100).toFixed(2);
-    const order = await orderModel.create({
+    order = await orderModel.create({
       userId,
       items: orderItems,
       amount: Number(totalAmount),
@@ -151,6 +172,12 @@ export const initiateEsewaPayment = async (req, res) => {
       status: "Esewa Pending",
       date: Date.now(),
     });
+    try {
+      await reserveOrderInventory(order);
+    } catch (error) {
+      await orderModel.findByIdAndDelete(order._id);
+      throw error;
+    }
 
     const transactionUuid = order._id.toString();
     const signedFields = `total_amount=${totalAmount},transaction_uuid=${transactionUuid},product_code=${productCode}`;
@@ -164,7 +191,7 @@ export const initiateEsewaPayment = async (req, res) => {
       product_delivery_charge: ESEWA_DELIVERY_FEE.toFixed(2),
       success_url: new URL("/payment/esewa-return", frontendUrl).toString(),
       failure_url: new URL(
-        "/payment/esewa-return?status=failed",
+        `/payment/esewa-return?status=failed&orderId=${transactionUuid}`,
         frontendUrl
       ).toString(),
       signed_field_names: "total_amount,transaction_uuid,product_code",
@@ -178,8 +205,21 @@ export const initiateEsewaPayment = async (req, res) => {
       orderId: transactionUuid,
     });
   } catch (error) {
-    console.log(error);
-    return res.status(500).json({ success: false, message: error.message });
+    if (order) {
+      try {
+        await releaseOrderInventory(
+          order._id,
+          "eSewa payment could not be initiated"
+        );
+      } catch (releaseError) {
+        console.error("Could not release failed eSewa reservation:", releaseError);
+      }
+    }
+    console.error("Could not initiate eSewa payment:", error);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -314,6 +354,7 @@ export const verifyEsewaPayment = async (req, res) => {
       });
     }
 
+    await commitOrderInventory(order._id);
     await orderModel.findByIdAndUpdate(order._id, {
       payment: true,
       status: "OrderPlaced",
@@ -346,8 +387,8 @@ export const allOrder = async (req, res) => {
     const orders = await orderModel.find({});
     res.json({ success: true, orders });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.error("Could not load admin orders:", error);
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -370,8 +411,11 @@ export const userOrders = async (req, res) => {
 
     res.json({ success: true, orders });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.error("Could not load user orders:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -379,12 +423,101 @@ export const userOrders = async (req, res) => {
 export const updateStatus = async (req, res) => {
   try {
     const { orderId, status } = req.body;
-    await orderModel.findByIdAndUpdate(orderId, { status });
+    const order = await orderModel.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
+    if (order.status === "Cancelled" && status !== "Cancelled") {
+      return res.status(400).json({
+        success: false,
+        message: "Cancelled orders cannot be reopened.",
+      });
+    }
+    if (status === "Cancelled") {
+      if (order.payment) {
+        return res.status(400).json({
+          success: false,
+          message: "Paid orders cannot be cancelled before the refund is handled.",
+        });
+      }
+      if (["Shipped", "Out for delivery", "Delivered"].includes(order.status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Orders that have shipped cannot be cancelled here.",
+        });
+      }
+      const released = await releaseOrderInventory(
+        orderId,
+        "Order cancelled by admin"
+      );
+      if (!released) {
+        await orderModel.findByIdAndUpdate(orderId, { status: "Cancelled" });
+      }
+    } else {
+      await orderModel.findByIdAndUpdate(orderId, { status });
+    }
 
     res.json({ success: true, message: "Status updated" });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.error("Could not update order status:", error);
+    res.status(error.status || 500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const cancelOrder = async (req, res) => {
+  try {
+    const { orderId } = req.body;
+    if (!/^[a-f\d]{24}$/i.test(String(orderId || ""))) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid order ID is required.",
+      });
+    }
+
+    const order = await orderModel.findOne({
+      _id: orderId,
+      userId: String(req.userId),
+    });
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
+    if (order.payment) {
+      return res.status(400).json({
+        success: false,
+        message: "Paid orders cannot be cancelled before the refund is handled.",
+      });
+    }
+    if (["Shipped", "Out for delivery", "Delivered"].includes(order.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Orders that have shipped cannot be cancelled.",
+      });
+    }
+
+    const released = await releaseOrderInventory(
+      order._id,
+      "Order cancelled by customer"
+    );
+    if (!released && order.status !== "Cancelled") {
+      await orderModel.findByIdAndUpdate(order._id, { status: "Cancelled" });
+    }
+
+    return res.json({ success: true, message: "Order cancelled." });
+  } catch (error) {
+    console.error("Could not cancel order:", error);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -492,6 +625,7 @@ const khaltiRequest = async (path, body) => {
 };
 
 export const initiateKhaltiPayment = async (req, res) => {
+  let order;
   try {
     const userId = req.userId;
     const { items, address } = req.body;
@@ -566,7 +700,7 @@ export const initiateKhaltiPayment = async (req, res) => {
     const phone =
       phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "9800000001";
 
-    const order = await orderModel.create({
+    order = await orderModel.create({
       userId,
       items: orderItems,
       amount: amountPaisa / 100,
@@ -576,6 +710,12 @@ export const initiateKhaltiPayment = async (req, res) => {
       status: "Khalti Pending",
       date: Date.now(),
     });
+    try {
+      await reserveOrderInventory(order);
+    } catch (error) {
+      await orderModel.findByIdAndDelete(order._id);
+      throw error;
+    }
 
     const purchaseOrderId = order._id.toString();
     const payload = {
@@ -615,7 +755,10 @@ export const initiateKhaltiPayment = async (req, res) => {
     );
 
     if (!ok || !data.payment_url || !data.pidx) {
-      await orderModel.findByIdAndDelete(order._id);
+      await releaseOrderInventory(
+        order._id,
+        "Khalti payment could not be initiated"
+      );
       return res.json({
         success: false,
         message: khaltiErrorMessage(data, status),
@@ -633,8 +776,21 @@ export const initiateKhaltiPayment = async (req, res) => {
       orderId: purchaseOrderId,
     });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    if (order) {
+      try {
+        await releaseOrderInventory(
+          order._id,
+          "Khalti payment could not be initiated"
+        );
+      } catch (releaseError) {
+        console.error("Could not release failed Khalti reservation:", releaseError);
+      }
+    }
+    console.error("Could not initiate Khalti payment:", error);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -677,14 +833,19 @@ export const verifyKhaltiPayment = async (req, res) => {
     );
 
     if (!ok || lookup.pidx !== pidx || lookup.status !== "Completed") {
-      await orderModel.findByIdAndUpdate(orderId, {
-        status:
-          lookup.status === "Completed"
-            ? "Khalti Pending"
-            : lookup.status || "Khalti Pending",
-        payment: false,
-        paymentDetails: { pidx, lookup },
-      });
+      const terminalPaymentStatuses = ["User canceled", "Expired", "Refunded"];
+      if (terminalPaymentStatuses.includes(lookup.status)) {
+        await releaseOrderInventory(
+          orderId,
+          `Khalti payment ${lookup.status.toLowerCase()}`
+        );
+      } else {
+        await orderModel.findByIdAndUpdate(orderId, {
+          status: lookup.status || "Khalti Pending",
+          payment: false,
+          paymentDetails: { pidx, lookup },
+        });
+      }
       return res.json({
         success: false,
         message: lookup.status || khaltiErrorMessage(lookup, status),
@@ -700,6 +861,7 @@ export const verifyKhaltiPayment = async (req, res) => {
       });
     }
 
+    await commitOrderInventory(orderId);
     await orderModel.findByIdAndUpdate(orderId, {
       payment: true,
       status: "OrderPlaced",
@@ -720,7 +882,10 @@ export const verifyKhaltiPayment = async (req, res) => {
       order: updated,
     });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.error("Could not verify Khalti payment:", error);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };

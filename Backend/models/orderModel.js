@@ -9,8 +9,13 @@ const orderSchema = new mongoose.Schema({
   paymentMethod: { type: String, required: true },
   payment: { type: Boolean, required: true, default: false },
   paymentDetails: { type: Object, default: null },
+  inventoryState: {
+    type: String,
+    enum: ["none", "reserved", "committed", "releasing", "released"],
+    default: "none",
+  },
   khaltiPidx: { type: String, default: "" },
-  date: { type: Date, required: true, default:Date.now() },
+  date: { type: Date, required: true, default: Date.now, index: true },
 });
 
 const orderModel =

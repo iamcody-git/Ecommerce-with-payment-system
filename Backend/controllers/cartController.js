@@ -1,4 +1,5 @@
 import userModel from "../models/userModel.js";
+import productModel from "../models/productModel.js";
 
 // Add item to cart
 export const addToCart = async (req, res) => {
@@ -6,6 +7,14 @@ export const addToCart = async (req, res) => {
 
     const userId = req.userId;
     const { itemId } = req.body;
+
+    const product = await productModel.findById(itemId).select("name stock");
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
 
     const userData = await userModel.findById(userId);
 
@@ -18,7 +27,14 @@ export const addToCart = async (req, res) => {
 
     let cartData = userData.cartData || {};
 
-    cartData[itemId] = (cartData[itemId] || 0) + 1;
+    if ((Number(cartData[itemId]) || 0) >= (Number(product.stock) || 0)) {
+      return res.status(409).json({
+        success: false,
+        message: `${product.name} is out of stock or the available quantity is already in your cart.`,
+      });
+    }
+
+    cartData[itemId] = (Number(cartData[itemId]) || 0) + 1;
 
     await userModel.findByIdAndUpdate(userId, { cartData });
 
@@ -47,6 +63,29 @@ export const updateCart = async (req, res) => {
     const userId = req.userId;
     const { itemId, quantity } = req.body;
 
+    if (!Number.isSafeInteger(Number(quantity))) {
+      return res.status(400).json({
+        success: false,
+        message: "Quantity must be a whole number.",
+      });
+    }
+
+    if (Number(quantity) >= 1) {
+      const product = await productModel.findById(itemId).select("name stock");
+      if (!product) {
+        return res.status(404).json({
+          success: false,
+          message: "Product not found.",
+        });
+      }
+      if (Number(quantity) > (Number(product.stock) || 0)) {
+        return res.status(409).json({
+          success: false,
+          message: `Only ${Number(product.stock) || 0} unit(s) of ${product.name} are available.`,
+        });
+      }
+    }
+
     const userData = await userModel.findById(userId);
 
     if (!userData) {
@@ -61,7 +100,7 @@ export const updateCart = async (req, res) => {
     if (quantity < 1) {
       delete cartData[itemId];
     } else {
-      cartData[itemId] = quantity;
+      cartData[itemId] = Number(quantity);
     }
 
     await userModel.findByIdAndUpdate(userId, { cartData });
