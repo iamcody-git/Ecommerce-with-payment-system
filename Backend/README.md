@@ -64,18 +64,11 @@ References:
 
 # Shopping assistant
 
-The storefront chat widget answers common delivery, payment, and order questions
-locally. Product searches and recommendations use cosine similarity over product
-names, descriptions, types, and brands. Other messages are sent to Google Gemini
-by the backend to generate a conversational answer.
-
-1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. Put the key in `Backend/.env` as `GEMINI_API_KEY`. Do not add it to frontend
-   files or commit it. The optional `GEMINI_MODEL` setting defaults to
-   `gemini-3.8-flash`.
-3. Restart the backend. FAQ answers and catalog matching work without a Gemini
-   key, but generated AI replies require one.
-
-Chat messages and relevant product descriptions are sent to Gemini. The widget
-warns customers not to enter passwords, payment details, or other sensitive
-information.
+The storefront chat widget runs entirely on the backend and does not require an
+AI provider or API key. It answers supported store FAQs and searches or
+recommends products from the catalog using cosine similarity and typo-tolerant
+matching over product names, descriptions, types, and brands. Best-seller
+requests return catalog products marked with the `bestseller` flag. It does not
+generate open-ended responses; unsupported questions receive guidance on what
+the assistant can help with. Chat messages are not sent to an external AI
+service.

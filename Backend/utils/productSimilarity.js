@@ -99,12 +99,43 @@ const createQueryVector = (query, inverseDocumentFrequency) => {
       queryFeatures.set(term, (queryFeatures.get(term) || 0) + weight);
     }
   };
+  const vocabulary = [...inverseDocumentFrequency.keys()].filter(
+    (term) => !term.includes(":")
+  );
+  const findClosestToken = (token) => {
+    const maxDistance = token.length >= 8 ? 2 : token.length >= 4 ? 1 : 0;
+    if (maxDistance === 0) return null;
+
+    let closestToken = null;
+    let closestDistance = maxDistance + 1;
+    let ambiguous = false;
+
+    for (const candidate of vocabulary) {
+      if (Math.abs(candidate.length - token.length) > maxDistance) continue;
+
+      const distance = getEditDistance(token, candidate);
+      if (distance > maxDistance) continue;
+      if (distance < closestDistance) {
+        closestToken = candidate;
+        closestDistance = distance;
+        ambiguous = false;
+      } else if (distance === closestDistance && candidate !== closestToken) {
+        ambiguous = true;
+      }
+    }
+
+    return ambiguous ? null : closestToken;
+  };
 
   for (const token of tokenize(query)) {
     if (token.length < 2 || stopWords.has(token)) continue;
-    addFeature(token, 1);
-    addFeature(`type:${token}`, 2);
-    addFeature(`brand:${token}`, 2);
+    const matchedToken = inverseDocumentFrequency.has(token)
+      ? token
+      : findClosestToken(token);
+    if (!matchedToken) continue;
+    addFeature(matchedToken, 1);
+    addFeature(`type:${matchedToken}`, 2);
+    addFeature(`brand:${matchedToken}`, 2);
   }
 
   const vector = new Map();
@@ -115,6 +146,40 @@ const createQueryVector = (query, inverseDocumentFrequency) => {
     );
   }
   return vector;
+};
+
+const getEditDistance = (first, second) => {
+  const distances = Array.from({ length: first.length + 1 }, () =>
+    Array(second.length + 1).fill(0)
+  );
+
+  for (let i = 0; i <= first.length; i++) distances[i][0] = i;
+  for (let j = 0; j <= second.length; j++) distances[0][j] = j;
+
+  for (let i = 1; i <= first.length; i++) {
+    for (let j = 1; j <= second.length; j++) {
+      const substitutionCost = first[i - 1] === second[j - 1] ? 0 : 1;
+      distances[i][j] = Math.min(
+        distances[i - 1][j] + 1,
+        distances[i][j - 1] + 1,
+        distances[i - 1][j - 1] + substitutionCost
+      );
+
+      if (
+        i > 1 &&
+        j > 1 &&
+        first[i - 1] === second[j - 2] &&
+        first[i - 2] === second[j - 1]
+      ) {
+        distances[i][j] = Math.min(
+          distances[i][j],
+          distances[i - 2][j - 2] + 1
+        );
+      }
+    }
+  }
+
+  return distances[first.length][second.length];
 };
 
 const cosineSimilarity = (first, second) => {

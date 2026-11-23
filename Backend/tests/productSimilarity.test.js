@@ -61,6 +61,29 @@ test("searches product type, brand, and text with cosine similarity", () => {
   ]);
 });
 
+test("matches product names when multiple query words contain typos", () => {
+  const serum = {
+    _id: "1",
+    name: "Vitamin C Serum",
+    description: "Brightening facial serum",
+    type: "skincare",
+    brand: "dermaco",
+  };
+  const foundation = {
+    _id: "2",
+    name: "Liquid Foundation",
+    description: "Long lasting makeup",
+    type: "makeup",
+    brand: "technic",
+  };
+
+  assert.deepEqual(searchProducts([serum, foundation], "vitamn serun"), [serum]);
+  assert.deepEqual(
+    searchProducts([serum, foundation], "liqiud foudation"),
+    [foundation]
+  );
+});
+
 test("supports legacy category and subCategory fields", () => {
   const currentProduct = {
     _id: "1",

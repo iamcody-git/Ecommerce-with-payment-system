@@ -20,7 +20,6 @@ const Chatbot = () => {
     const message = input.trim();
     if (!message || isSending) return;
 
-    const history = messages.slice(-8).map(({ role, text }) => ({ role, text }));
     setMessages((current) => [...current, { role: "user", text: message }]);
     setInput("");
     setIsSending(true);
@@ -28,7 +27,6 @@ const Chatbot = () => {
     try {
       const response = await axios.post(`${backendUrl}/api/chat`, {
         message,
-        history,
       });
       setMessages((current) => [
         ...current,
@@ -143,8 +141,8 @@ const Chatbot = () => {
           </div>
 
           <p className="px-3 pt-2 text-[11px] text-gray-500">
-            Messages may be processed by Google Gemini. Don&apos;t share personal
-            or payment details.
+            This assistant uses the store catalog and does not send messages to
+            an external AI service.
           </p>
           <form onSubmit={sendMessage} className="flex gap-2 p-3">
             <input
