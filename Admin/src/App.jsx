@@ -10,6 +10,7 @@ import Login from "./components/Login";
 import Inventory from "./pages/Inventory";
 import { ToastContainer } from "react-toastify";
 import { assets as frontendAssets } from "../../Frontend/src/assets/assets";
+import axios from "axios";
 
 export const backendUrl = (
   import.meta.env.DEV ? "" : import.meta.env.VITE_BACKEND_URL || ""
@@ -24,6 +25,22 @@ const App = () => {
   useEffect(() => {
     localStorage.setItem("token", token);
   }, [token]);
+
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401 && localStorage.getItem("token")) {
+          setToken("");
+        }
+
+        return Promise.reject(error);
+      }
+    );
+
+    return () => axios.interceptors.response.eject(interceptorId);
+  }, []);
+
   return (
     <div className="bg-gray-50 min-h-screen">
       <ToastContainer />
