@@ -3,26 +3,31 @@ import inventoryMovementModel from "../models/inventoryMovementModel.js";
 import orderModel from "../models/orderModel.js";
 import productModel from "../models/productModel.js";
 import { INVENTORY_POLICY, calculateInventoryMetrics } from "../utils/inventoryMetrics.js";
+import {
+  buildProductSalesHistory,
+  getCompletedMonthKeys,
+  getMonthKey,
+} from "../utils/salesForecast.js";
+
+const getEligibleSalesMatch = (since) => ({
+  date: { $gte: since },
+  $or: [
+    { inventoryState: "committed" },
+    { inventoryState: { $exists: false }, payment: true },
+    {
+      inventoryState: { $exists: false },
+      paymentMethod: "COD",
+      status: { $nin: ["Cancelled", "Payment Failed"] },
+    },
+  ],
+});
 
 const getRecentSales = async () => {
   const since = new Date(
     Date.now() - INVENTORY_POLICY.salesWindowDays * 24 * 60 * 60 * 1000
   );
   const sales = await orderModel.aggregate([
-    {
-      $match: {
-        date: { $gte: since },
-        $or: [
-          { inventoryState: "committed" },
-          { inventoryState: { $exists: false }, payment: true },
-          {
-            inventoryState: { $exists: false },
-            paymentMethod: "COD",
-            status: { $nin: ["Cancelled", "Payment Failed"] },
-          },
-        ],
-      },
-    },
+    { $match: getEligibleSalesMatch(since) },
     { $unwind: "$items" },
     {
       $project: {
@@ -45,6 +50,85 @@ const getRecentSales = async () => {
     },
   ]);
   return new Map(sales.map((sale) => [sale._id, sale.unitsSold]));
+};
+
+export const getSalesForecast = async (req, res) => {
+  try {
+    const now = new Date();
+    const months = getCompletedMonthKeys(now);
+    const currentMonth = getMonthKey(now);
+    const since = new Date(`${months[0]}-01T00:00:00.000Z`);
+    const [products, sales] = await Promise.all([
+      productModel
+        .find({})
+        .select("name brand type price image stock leadTimeDays safetyStock")
+        .lean(),
+      orderModel.aggregate([
+        { $match: getEligibleSalesMatch(since) },
+        { $unwind: "$items" },
+        {
+          $project: {
+            productId: { $toString: "$items._id" },
+            month: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$date",
+                timezone: "UTC",
+              },
+            },
+            quantity: {
+              $convert: {
+                input: "$items.quantity",
+                to: "double",
+                onError: 0,
+                onNull: 0,
+              },
+            },
+          },
+        },
+        {
+          $group: {
+            _id: { productId: "$productId", month: "$month" },
+            unitsSold: { $sum: "$quantity" },
+          },
+        },
+      ]),
+    ]);
+
+    const forecastProducts = buildProductSalesHistory(
+      products,
+      sales,
+      months,
+      currentMonth
+    ).map((product) => ({
+      ...product,
+      stock:
+        Number.isSafeInteger(product.stock) && product.stock >= 0
+          ? product.stock
+          : 0,
+      leadTimeDays:
+        Number.isSafeInteger(product.leadTimeDays) && product.leadTimeDays > 0
+          ? product.leadTimeDays
+          : INVENTORY_POLICY.defaultLeadTimeDays,
+      safetyStock:
+        Number.isSafeInteger(product.safetyStock) && product.safetyStock >= 0
+          ? product.safetyStock
+          : INVENTORY_POLICY.defaultSafetyStock,
+    }));
+
+    return res.json({
+      success: true,
+      months,
+      currentMonth,
+      products: forecastProducts,
+    });
+  } catch (error) {
+    console.error("Could not load sales forecast:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not load sales forecast.",
+    });
+  }
 };
 
 export const getInventorySummary = async (req, res) => {

@@ -8,6 +8,7 @@ import List from "./pages/List";
 import Order from "./pages/Order";
 import Login from "./components/Login";
 import Inventory from "./pages/Inventory";
+import Forecasting from "./pages/Forecasting";
 import { ToastContainer } from "react-toastify";
 import { assets as frontendAssets } from "../../Frontend/src/assets/assets";
 import axios from "axios";
@@ -82,6 +83,10 @@ const App = () => {
                 <Route path="/list" element={<List token={token} />} />
                 <Route path="/orders" element={<Order token={token} />} />
                 <Route path="/inventory" element={<Inventory token={token} />} />
+                <Route
+                  path="/forecasting"
+                  element={<Forecasting token={token} backendUrl={backendUrl} />}
+                />
               </Routes>
             </div>
           </div>

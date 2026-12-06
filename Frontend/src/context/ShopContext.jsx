@@ -233,8 +233,12 @@ const ShopContextProvider = ({ children }) => {
     const intervalId = setInterval(() => {
       getProductData();
     }, 10000);
+    window.addEventListener("focus", getProductData);
 
-    return () => clearInterval(intervalId);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener("focus", getProductData);
+    };
   }, [token]);
 
   const value = {
