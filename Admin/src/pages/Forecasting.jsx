@@ -104,12 +104,145 @@ const SalesChart = ({ product, months, currentMonth }) => {
   );
 };
 
+const TrendChart = ({ series, forecast, metricLabel, modelEquation }) => {
+  const actualValues = series.map((s) => s.value);
+  const predictedValues = forecast || [];
+  const labels = series.map((s) => s.label);
+  const forecastLabels = Array.from({ length: predictedValues.length }, (_, i) => `Month ${labels.length + i + 1}`);
+
+  const allValues = [...actualValues, ...predictedValues];
+  const maxValue = Math.max(10, Math.ceil(Math.max(...allValues) / 10) * 10);
+  const totalPoints = allValues.length;
+
+  const plotWidth = chartWidth - chartPadding.left - chartPadding.right;
+  const plotHeight = chartHeight - chartPadding.top - chartPadding.bottom;
+  const pointX = (index) =>
+    chartPadding.left + (index / (totalPoints - 1)) * plotWidth;
+  const pointY = (value) =>
+    chartPadding.top + plotHeight - (value / maxValue) * plotHeight;
+
+  const actualPath = actualValues
+    .map((value, index) => `${index === 0 ? "M" : "L"} ${pointX(index)} ${pointY(value)}`)
+    .join(" ");
+
+  const forecastPath = [actualValues.at(-1), ...predictedValues]
+    .map((value, index) => {
+      const pointIndex = actualValues.length - 1 + index;
+      return `${index === 0 ? "M" : "L"} ${pointX(pointIndex)} ${pointY(value)}`;
+    })
+    .join(" ");
+
+  const gridValues = [0, maxValue / 2, maxValue];
+
+  return (
+    <div className="w-full overflow-x-auto">
+      <svg
+        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+        role="img"
+        aria-label={`Historical ${metricLabel} with linear regression forecast`}
+        className="min-w-[620px] w-full"
+      >
+        {gridValues.map((value) => (
+          <g key={value}>
+            <line
+              x1={chartPadding.left}
+              x2={chartWidth - chartPadding.right}
+              y1={pointY(value)}
+              y2={pointY(value)}
+              stroke="#e5e7eb"
+              strokeDasharray="4 5"
+            />
+            <text
+              x={chartPadding.left - 10}
+              y={pointY(value) + 4}
+              textAnchor="end"
+              fontSize="11"
+              fill="#6b7280"
+            >
+              {Math.round(value)}
+            </text>
+          </g>
+        ))}
+
+        <path d={actualPath} fill="none" stroke="#be185d" strokeWidth="3" />
+        <path
+          d={forecastPath}
+          fill="none"
+          stroke="#2563eb"
+          strokeWidth="3"
+          strokeDasharray="7 6"
+        />
+
+        {actualValues.map((value, index) => (
+          <g key={`actual-${index}`}>
+            <circle
+              cx={pointX(index)}
+              cy={pointY(value)}
+              r={4}
+              fill="#be185d"
+            />
+            <text
+              x={pointX(index)}
+              y={chartHeight - 14}
+              textAnchor="middle"
+              fontSize="10"
+              fill="#6b7280"
+            >
+              {labels[index] || index + 1}
+            </text>
+          </g>
+        ))}
+
+        {predictedValues.map((value, index) => (
+          <g key={`forecast-${index}`}>
+            <circle
+              cx={pointX(actualValues.length + index)}
+              cy={pointY(value)}
+              r={5}
+              fill="#2563eb"
+            />
+            <text
+              x={pointX(actualValues.length + index)}
+              y={chartHeight - 14}
+              textAnchor="middle"
+              fontSize="10"
+              fill="#6b7280"
+            >
+              {forecastLabels[index] || index + 1}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <div className="mt-2 text-xs text-gray-500 flex justify-between">
+        <span>Actual ({metricLabel})</span>
+        <span>Forecast</span>
+        <span>Model: {modelEquation}</span>
+      </div>
+    </div>
+  );
+};
+
+const MetricCard = ({ title, value, subtitle, trend, colorClass = "text-gray-800" }) => (
+  <article className={`rounded border bg-white p-4 ${colorClass}`}>
+    <p className="text-sm text-gray-500">{title}</p>
+    <div className="mt-1 flex items-baseline gap-1">
+      <p className="text-2xl font-semibold">{value}</p>
+      <p className="text-sm font-normal">{trend !== undefined ? `${trend > 0 ? "+" : ""}${trend}` : ""}</p>
+    </div>
+    <p className="mt-1 text-xs text-gray-500">{subtitle}</p>
+  </article>
+);
+
 const Forecasting = ({ token, backendUrl }) => {
   const [products, setProducts] = useState([]);
   const [months, setMonths] = useState([]);
   const [currentMonth, setCurrentMonth] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [loadError, setLoadError] = useState("");
+
+  // New analytics data
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsError, setAnalyticsError] = useState("");
 
   const fetchForecast = useCallback(async () => {
     try {
@@ -124,9 +257,9 @@ const Forecasting = ({ token, backendUrl }) => {
       setProducts(forecastProducts);
       setMonths(response.data.months);
       setCurrentMonth(response.data.currentMonth);
-      setSelectedId((current) =>
-        forecastProducts.some((product) => String(product._id) === current)
-          ? current
+      setSelectedId((curr) =>
+        forecastProducts.some((product) => String(product._id) === curr)
+          ? curr
           : String(forecastProducts[0]?._id || "")
       );
       setLoadError("");
@@ -135,11 +268,30 @@ const Forecasting = ({ token, backendUrl }) => {
     }
   }, [backendUrl, token]);
 
+  const fetchAnalytics = useCallback(async () => {
+    try {
+      const response = await axios.get(`${backendUrl}/api/inventory/analytics`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.data.success) {
+        throw new Error(response.data.message || "Could not load analytics.");
+      }
+      setAnalytics(response.data);
+      setAnalyticsError("");
+    } catch (error) {
+      setAnalyticsError(error.response?.data?.message || error.message);
+    }
+  }, [backendUrl, token]);
+
   useEffect(() => {
     fetchForecast();
-    const intervalId = setInterval(fetchForecast, 15000);
+    fetchAnalytics();
+    const intervalId = setInterval(() => {
+      fetchForecast();
+      fetchAnalytics();
+    }, 15000);
     return () => clearInterval(intervalId);
-  }, [fetchForecast]);
+  }, [fetchForecast, fetchAnalytics]);
 
   const product = products.find((item) => String(item._id) === selectedId);
   const regression = useMemo(
@@ -164,6 +316,19 @@ const Forecasting = ({ token, backendUrl }) => {
     (item) => String(item.product._id) === selectedId
   );
 
+  const revSeries = analytics?.summary?.revenue?.series || [];
+  const ordSeries = analytics?.summary?.orders?.series || [];
+  const unitsSeries = analytics?.summary?.unitsSold?.series || [];
+  const revForecast = analytics?.summary?.revenue?.forecast || [];
+  const ordForecast = analytics?.summary?.orders?.forecast || [];
+  const unitsForecast = analytics?.summary?.unitsSold?.forecast || [];
+
+  const currentMonthRev = analytics?.summary?.revenue?.currentMonthRevenue || 0;
+  const currentMonthOrders = analytics?.summary?.orders?.currentMonthOrders || 0;
+  const currentMonthUnits = analytics?.summary?.unitsSold?.currentMonthUnits || 0;
+
+  const dataMonths = analytics?.period?.monthsOfData || 0;
+
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -174,19 +339,141 @@ const Forecasting = ({ token, backendUrl }) => {
           </p>
         </div>
         <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
-          Live order and stock data
+          ML-powered analytics
         </span>
       </header>
-
-      <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-        Sales are calculated from committed orders for the previous six complete
-        calendar months. Current-month sales are shown month-to-date. Product stock
-        and reorder settings come from the admin inventory.
-      </div>
 
       {loadError && (
         <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
           Could not refresh the forecast: {loadError}
+        </div>
+      )}
+      {analyticsError && (
+        <div role="alert" className="rounded border border-orange-300 bg-orange-50 p-3 text-sm text-orange-800">
+          Analytics unavailable: {analyticsError}
+        </div>
+      )}
+
+      {/* Data sufficiency warnings */}
+      {analytics && analytics.dataSufficiency && (
+        <div className="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800">
+          <p className="font-medium">Data sufficiency</p>
+          <ul className="mt-1 list-disc list-inside text-xs space-y-1">
+            {analytics.dataSufficiency.revenue.monthsAvailable < 6 && (
+              <li>Revenue forecast: only {analytics.dataSufficiency.revenue.monthsAvailable} months of data (minimum 6 recommended)</li>
+            )}
+            {analytics.dataSufficiency.restockTraining.assessment === "insufficient" && (
+              <li>
+                Logistic regression: insufficient product-month observations ({analytics.dataSufficiency.restockTraining.productsWithHistory} products) for reliable restock probability
+              </li>
+            )}
+            {analytics.metadata.notes?.map((note, i) => (
+              <li key={i}>{note}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* KPI Cards */}
+      {analytics && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+          <MetricCard
+            title="Total Sales Revenue"
+            value={`Rs.${analytics.summary.revenue.series.reduce((a, b) => a + b.revenue, 0).toLocaleString()}`}
+            subtitle="Historical period"
+          />
+          <MetricCard
+            title="Total Completed Orders"
+            value={analytics.summary.orders.series.reduce((a, b) => a + b.orders, 0).toLocaleString()}
+            subtitle="Historical period"
+          />
+          <MetricCard
+            title="Total Units Sold"
+            value={analytics.summary.unitsSold.series.reduce((a, b) => a + b.unitsSold, 0).toLocaleString()}
+            subtitle="Historical period"
+          />
+          <MetricCard
+            title="Avg Order Value"
+            value={`Rs.${(analytics.summary.revenue.series.reduce((a, b) => a + b.revenue, 0) / Math.max(1, analytics.summary.orders.series.reduce((a, b) => a + b.orders, 0))).toFixed(0)}`}
+            subtitle="Historical period"
+          />
+          <MetricCard
+            title="Predicted Next Month Revenue"
+            value={`Rs.${revForecast[0]?.toLocaleString() || 0}`}
+            subtitle={`Model: ${analytics.summary.revenue.modelEquation}`}
+            colorClass="text-blue-700 border-blue-100"
+          />
+          <MetricCard
+            title="Predicted Next Month Orders"
+            value={ordForecast[0]?.toLocaleString() || 0}
+            subtitle={`Model: ${analytics.summary.orders.modelEquation}`}
+            colorClass="text-blue-700 border-blue-100"
+          />
+          <MetricCard
+            title="Predicted Next Month Units"
+            value={unitsForecast[0]?.toLocaleString() || 0}
+            subtitle={`Model: ${analytics.summary.unitsSold.modelEquation}`}
+            colorClass="text-blue-700 border-blue-100"
+          />
+        </div>
+      )}
+
+      {/* Model Evaluation Metrics */}
+      {analytics && analytics.modelEvaluation && (
+        <article className="rounded border bg-white p-4">
+          <h2 className="text-sm font-semibold text-gray-800 mb-3">Model Evaluation</h2>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 text-sm">
+            <div className="rounded border bg-gray-50 p-3">
+              <p className="text-xs text-gray-500">Linear Regression (Revenue)</p>
+              <p className="text-xs">MAE: {analytics.modelEvaluation.revenue.mae ?? "N/A"}</p>
+              <p className="text-xs">RMSE: {analytics.modelEvaluation.revenue.rmse ?? "N/A"}</p>
+              <p className="text-xs">MAPE: {analytics.modelEvaluation.revenue.mape ?? "N/A"}%</p>
+              <p className="text-xs">R²: {analytics.summary.revenue.rSquared?.toFixed(3) ?? "N/A"}</p>
+            </div>
+            <div className="rounded border bg-gray-50 p-3">
+              <p className="text-xs text-gray-500">Linear Regression (Orders)</p>
+              <p className="text-xs">MAE: {analytics.modelEvaluation.orders.mae ?? "N/A"}</p>
+              <p className="text-xs">RMSE: {analytics.modelEvaluation.orders.rmse ?? "N/A"}</p>
+              <p className="text-xs">MAPE: {analytics.modelEvaluation.orders.mape ?? "N/A"}%</p>
+              <p className="text-xs">R²: {analytics.summary.orders.rSquared?.toFixed(3) ?? "N/A"}</p>
+            </div>
+            <div className="rounded border bg-gray-50 p-3">
+              <p className="text-xs text-gray-500">Linear Regression (Units Sold)</p>
+              <p className="text-xs">MAE: {analytics.modelEvaluation.unitsSold.mae ?? "N/A"}</p>
+              <p className="text-xs">RMSE: {analytics.modelEvaluation.unitsSold.rmse ?? "N/A"}</p>
+              <p className="text-xs">MAPE: {analytics.modelEvaluation.unitsSold.mape ?? "N/A"}%</p>
+              <p className="text-xs">R²: {analytics.summary.unitsSold.rSquared?.toFixed(3) ?? "N/A"}</p>
+            </div>
+          </div>
+          <div className="mt-3 text-xs text-gray-500 space-y-1">
+            <p>Data period: {analytics.period.dataPeriod.start} to {analytics.period.dataPeriod.end}</p>
+            <p>Months of data: {dataMonths}</p>
+            <p>Generated: {new Date(analytics.metadata.generatedAt).toLocaleString()}</p>
+          </div>
+        </article>
+      )}
+
+      {/* Trend Charts */}
+      {analytics && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <TrendChart
+            series={revSeries.map((s) => ({ label: s.month, value: s.revenue }))}
+            forecast={revForecast}
+            metricLabel="Revenue"
+            modelEquation={analytics.summary.revenue.modelEquation}
+          />
+          <TrendChart
+            series={ordSeries.map((s) => ({ label: s.month, value: s.orders }))}
+            forecast={ordForecast}
+            metricLabel="Orders"
+            modelEquation={analytics.summary.orders.modelEquation}
+          />
+          <TrendChart
+            series={unitsSeries.map((s) => ({ label: s.month, value: s.unitsSold }))}
+            forecast={unitsForecast}
+            metricLabel="Units Sold"
+            modelEquation={analytics.summary.unitsSold.modelEquation}
+          />
         </div>
       )}
 

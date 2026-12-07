@@ -324,3 +324,6 @@ export const updateInventorySettings = async (req, res) => {
     });
   }
 };
+
+// Export analytics endpoints
+export { getSalesAnalytics, getForecastSummary } from "./analyticsController.js";
