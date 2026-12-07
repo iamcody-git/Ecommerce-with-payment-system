@@ -108,13 +108,13 @@ const Collection = () => {
             <p className="mb-3 text-sm font-medium">BRANDS</p>
             <div className="flex flex-col gap-2 text-sm font-light text-gray-700">
               {[
-                "dermaco",
-                "mamaearth",
-                "uvdoux",
-                "technic",
-                "cetaphil",
-                "lagirl",
-                "lotus",
+                "dell",
+                "hp",
+                "lenovo",
+                "apple",
+                "samsung",
+                "asus",
+                "acer",
               ].map((brand) => (
                 <label key={brand} className="flex gap-2 capitalize">
                   <input
@@ -139,12 +139,12 @@ const Collection = () => {
             <p className="mb-3 text-sm font-medium">TYPES</p>
             <div className="flex flex-col gap-2 text-sm font-light text-gray-700">
               {[
-                "skincare",
-                "makeup",
-                "haircare",
-                "body",
-                "appliance",
-                "accessories",
+                "laptop",
+                "mobile",
+                "tablet",
+                "headphone",
+                "charger",
+                "smartwatch",
               ].map((type) => (
                 <label key={type} className="flex gap-2 capitalize">
                   <input

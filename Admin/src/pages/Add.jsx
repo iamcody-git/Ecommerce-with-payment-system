@@ -13,8 +13,8 @@ const Add = ({ token }) => {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const [type, setType] = useState("skincare");
-  const [brand, setBrand] = useState("uvdoux");
+  const [type, setType] = useState("laptop");
+  const [brand, setBrand] = useState("dell");
   const [bestseller, setBestseller] = useState(false);
 
   const onSubmitHandler = async (e) => {
@@ -59,8 +59,8 @@ const Add = ({ token }) => {
         setImage2(false);
         setImage3(false);
         setImage4(false);
-        setType("skincare");
-        setBrand("uvdoux");
+        setType("laptop");
+        setBrand("dell");
         setBestseller(false);
       } else {
         toast.error(response.data.message);
@@ -128,12 +128,12 @@ const Add = ({ token }) => {
             onChange={(e) => setType(e.target.value)}
             value={type}
           >
-            <option value="skincare">Skincare</option>
-            <option value="makeup">Makeup</option>
-            <option value="haircare">Haircare</option>
-            <option value="body">Body</option>
-            <option value="appliances">Appliances</option>
-            <option value="accessories">Accessories</option>
+            <option value="laptop">Laptop</option>
+            <option value="mobile">Mobile</option>
+            <option value="tablet">Tablet</option>
+            <option value="headphone">Headphone</option>
+            <option value="charger">Charger</option>
+            <option value="smartwatch">Smartwatch</option>
           </select>
         </div>
 
@@ -144,13 +144,13 @@ const Add = ({ token }) => {
             onChange={(e) => setBrand(e.target.value)}
             value={brand}
           >
-            <option value="uvdoux">UV Doux</option>
-            <option value="technic">Technic</option>
-            <option value="mamaearth">Mamaearth</option>
-            <option value="cetaphil">Cetaphil</option>
-            <option value="dermaco">Derma Co.</option>
-            <option value="lagirl">L.A. Girl</option>
-            <option value="lotus">Lotus</option>
+            <option value="dell">Dell</option>
+            <option value="hp">HP</option>
+            <option value="lenovo">Lenovo</option>
+            <option value="apple">Apple</option>
+            <option value="samsung">Samsung</option>
+            <option value="asus">ASUS</option>
+            <option value="acer">Acer</option>
           </select>
         </div>
 

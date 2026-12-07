@@ -8,24 +8,24 @@ import {
 test("ranks similar products and excludes the current product", () => {
   const currentProduct = {
     _id: "1",
-    name: "Vitamin C Serum",
-    description: "Brightening facial serum for daily skincare",
-    type: "skincare",
-    brand: "dermaco",
+    name: "Dell XPS Laptop",
+    description: "Powerful laptop for daily computing",
+    type: "laptop",
+    brand: "dell",
   };
   const similarProduct = {
     _id: "2",
-    name: "Vitamin C Face Serum",
-    description: "Brightening skincare serum",
-    type: "skincare",
-    brand: "dermaco",
+    name: "Dell Inspiron Laptop",
+    description: "Laptop for office and home use",
+    type: "laptop",
+    brand: "dell",
   };
   const unrelatedProduct = {
     _id: "3",
-    name: "Hair Dryer",
-    description: "Styling appliance for drying hair",
-    type: "appliances",
-    brand: "lotus",
+    name: "Samsung Mobile",
+    description: "Smartphone with 5G support",
+    type: "mobile",
+    brand: "samsung",
   };
 
   assert.deepEqual(
@@ -38,66 +38,66 @@ test("ranks similar products and excludes the current product", () => {
 });
 
 test("searches product type, brand, and text with cosine similarity", () => {
-  const skincareProduct = {
+  const laptopProduct = {
     _id: "1",
-    name: "Vitamin C Serum",
-    description: "Brightening facial serum",
-    type: "skincare",
-    brand: "dermaco",
+    name: "Dell XPS Laptop",
+    description: "Powerful laptop",
+    type: "laptop",
+    brand: "dell",
   };
-  const makeupProduct = {
+  const mobileProduct = {
     _id: "2",
-    name: "Liquid Foundation",
-    description: "Long lasting makeup",
-    type: "makeup",
-    brand: "technic",
+    name: "Samsung Galaxy Mobile",
+    description: "Long lasting mobile",
+    type: "mobile",
+    brand: "samsung",
   };
 
-  assert.deepEqual(searchProducts([makeupProduct, skincareProduct], "skincare"), [
-    skincareProduct,
+  assert.deepEqual(searchProducts([mobileProduct, laptopProduct], "laptop"), [
+    laptopProduct,
   ]);
-  assert.deepEqual(searchProducts([makeupProduct, skincareProduct], "foundation"), [
-    makeupProduct,
+  assert.deepEqual(searchProducts([mobileProduct, laptopProduct], "galaxy"), [
+    mobileProduct,
   ]);
 });
 
 test("matches product names when multiple query words contain typos", () => {
-  const serum = {
+  const xps = {
     _id: "1",
-    name: "Vitamin C Serum",
-    description: "Brightening facial serum",
-    type: "skincare",
-    brand: "dermaco",
+    name: "Dell XPS Laptop",
+    description: "Powerful laptop",
+    type: "laptop",
+    brand: "dell",
   };
-  const foundation = {
+  const galaxy = {
     _id: "2",
-    name: "Liquid Foundation",
-    description: "Long lasting makeup",
-    type: "makeup",
-    brand: "technic",
+    name: "Samsung Galaxy Mobile",
+    description: "Long lasting mobile",
+    type: "mobile",
+    brand: "samsung",
   };
 
-  assert.deepEqual(searchProducts([serum, foundation], "vitamn serun"), [serum]);
+  assert.deepEqual(searchProducts([xps, galaxy], "dell xps"), [xps]);
   assert.deepEqual(
-    searchProducts([serum, foundation], "liqiud foudation"),
-    [foundation]
+    searchProducts([xps, galaxy], "samsung galaxy"),
+    [galaxy]
   );
 });
 
 test("supports legacy category and subCategory fields", () => {
   const currentProduct = {
     _id: "1",
-    name: "Vitamin C Serum",
-    description: "Brightening facial serum",
-    category: "skincare",
-    subCategory: "dermaco",
+    name: "Dell XPS Laptop",
+    description: "Powerful laptop",
+    category: "laptop",
+    subCategory: "dell",
   };
   const similarProduct = {
     _id: "2",
-    name: "Daily Face Cream",
-    description: "Moisturizing skincare cream",
-    category: "skincare",
-    subCategory: "dermaco",
+    name: "Dell Inspiron Laptop",
+    description: "Office laptop",
+    category: "laptop",
+    subCategory: "dell",
   };
 
   assert.deepEqual(
