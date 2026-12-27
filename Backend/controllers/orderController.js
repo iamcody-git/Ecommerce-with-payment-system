@@ -591,22 +591,46 @@ const khaltiRequest = async (path, body) => {
       status: 500,
       data: {
         detail:
-          "Add KHALTI_SECRET_KEY to Backend/.env from https://test-admin.khalti.com (sandbox live secret key), then restart the backend.",
+          "Add KHALTI_SECRET_KEY to Backend/.env from https://develop-admin.khalti.com (sandbox live secret key), then restart the backend.",
       },
     };
   }
 
   const url = `${getKhaltiBaseUrl()}${path}`;
   // Official curl samples use "key <secret>". Some dashboard text says "Key".
-  const send = (prefix) =>
-    fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `${prefix} ${secret}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
+  const send = async (prefix) => {
+    const request = () =>
+      fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `${prefix} ${secret}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+    try {
+      return await request();
+    } catch (error) {
+      if (error?.cause?.code !== "UND_ERR_CONNECT_TIMEOUT") {
+        throw error;
+      }
+
+      try {
+        return await request();
+      } catch (retryError) {
+        if (retryError?.cause?.code !== "UND_ERR_CONNECT_TIMEOUT") {
+          throw retryError;
+        }
+
+        const unavailableError = new Error(
+          `Could not connect to Khalti at ${new URL(url).host}. Check the backend's internet/firewall access and KHALTI_API_URL, then retry.`
+        );
+        unavailableError.status = 502;
+        throw unavailableError;
+      }
+    }
+  };
 
   let response = await send("key");
   if (response.status === 401) {

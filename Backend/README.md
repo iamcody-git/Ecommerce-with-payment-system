@@ -5,7 +5,7 @@ the backend; never put it in a `VITE_` variable or frontend source.
 
 ## Configure sandbox access
 
-1. Create a test merchant account at <https://test-admin.khalti.com/#/join/merchant>.
+1. Create a sandbox merchant account at <https://develop-admin.khalti.com/#/join/merchant>.
 2. Copy the sandbox `live_secret_key` from the merchant dashboard into
    `Backend/.env` as `KHALTI_SECRET_KEY`. Do not use a production key.
 3. Set `KHALTI_API_URL=https://dev.khalti.com/api/v2` and
