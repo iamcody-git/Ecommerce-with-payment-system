@@ -339,3 +339,6 @@ npm test
 
 ## Documentation Status
 The project has comprehensive component documentation and follows modern React and Express patterns. API endpoints are well-structured and follow REST principles. The ML analytics engine is transparent about data sufficiency and model limitations.
+
+## Issue on khalti payment system as Network issue 
+This is happening due to cyberattack threats all over the world as we can see news all over the internet that most of the fintech company are traget by hacker.
