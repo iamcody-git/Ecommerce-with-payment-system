@@ -340,5 +340,23 @@ npm test
 ## Documentation Status
 The project has comprehensive component documentation and follows modern React and Express patterns. API endpoints are well-structured and follow REST principles. The ML analytics engine is transparent about data sufficiency and model limitations.
 
-## Issue on khalti payment system as Network issue 
-This is happening due to cyberattack threats all over the world as we can see news all over the internet that most of the fintech company are traget by hacker.
+## Khalti connection troubleshooting
+
+The `204 No Content` response to an `OPTIONS` request is the browser's CORS
+preflight and is expected; it is not the Khalti payment-initiation response.
+The browser sends the actual `POST /api/order/khalti/initiate` only after that
+preflight succeeds.
+
+If the backend reports that it could not connect to `dev.khalti.com`, its
+outbound request to Khalti timed out. This points to connectivity from the
+machine running the backend, not a confirmed Khalti outage or cyberattack.
+Check that `Backend/.env` has
+`KHALTI_API_URL=https://dev.khalti.com/api/v2`, that the backend machine can
+resolve and reach `dev.khalti.com` over HTTPS (port 443), and that its firewall,
+proxy, or hosting provider permits the outbound connection. Restart the
+backend after changing environment variables. For production, use
+`https://khalti.com/api/v2` and the matching production secret key instead.
+
+If the connection works but initiation still fails, check the backend response
+body and verify that `KHALTI_SECRET_KEY` is the sandbox `live_secret_key` from
+the Khalti merchant dashboard. Never put the secret key in frontend code.
