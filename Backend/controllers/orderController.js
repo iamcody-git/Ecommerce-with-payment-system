@@ -392,6 +392,64 @@ export const allOrder = async (req, res) => {
   }
 };
 
+// admin dashboard: today's sales + payment-method split and monthly totals
+export const dashboardStats = async (req, res) => {
+  try {
+    const orders = await orderModel.find({});
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfTomorrow = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1
+    );
+
+    const isSale = (order) =>
+      order.status !== "Cancelled" &&
+      (order.payment === true || order.paymentMethod === "COD");
+
+    const empty = () => ({
+      orders: 0,
+      amount: 0,
+      byMethod: {},
+    });
+
+    const today = empty();
+    const monthly = new Map();
+
+    for (const order of orders) {
+      if (!isSale(order)) continue;
+      const date = new Date(order.date);
+      if (Number.isNaN(date.getTime())) continue;
+
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+        2,
+        "0"
+      )}`;
+      const bucket = monthly.get(key) || monthly.set(key, empty()).get(key);
+
+      for (const target of [date >= startOfToday && date < startOfTomorrow ? today : null, bucket]) {
+        if (!target) continue;
+        target.orders += 1;
+        target.amount += Number(order.amount) || 0;
+        const method = order.paymentMethod || "Unknown";
+        target.byMethod[method] = target.byMethod[method] || { orders: 0, amount: 0 };
+        target.byMethod[method].orders += 1;
+        target.byMethod[method].amount += Number(order.amount) || 0;
+      }
+    }
+
+    const monthlyList = [...monthly.entries()]
+      .map(([key, value]) => ({ key, ...value }))
+      .sort((a, b) => (a.key < b.key ? -1 : 1));
+
+    res.json({ success: true, today, monthly: monthlyList });
+  } catch (error) {
+    console.error("Could not load admin dashboard:", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // user orders for frontend
 export const userOrders = async (req, res) => {
   try {
@@ -623,8 +681,9 @@ const khaltiRequest = async (path, body) => {
           throw retryError;
         }
 
+        console.error(`Khalti connection timed out: ${url}`);
         const unavailableError = new Error(
-          `Could not connect to Khalti at ${new URL(url).host}. Check the backend's internet/firewall access and KHALTI_API_URL, then retry.`
+          "Khalti is not responding right now. Please try again, or choose another payment method."
         );
         unavailableError.status = 502;
         throw unavailableError;

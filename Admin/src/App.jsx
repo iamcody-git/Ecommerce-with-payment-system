@@ -9,8 +9,8 @@ import Order from "./pages/Order";
 import Login from "./components/Login";
 import Inventory from "./pages/Inventory";
 import Forecasting from "./pages/Forecasting";
+import Dashboard from "./pages/Dashboard";
 import { ToastContainer } from "react-toastify";
-import { assets as frontendAssets } from "../../Frontend/src/assets/assets";
 import axios from "axios";
 
 export const backendUrl = (
@@ -57,27 +57,7 @@ const App = () => {
               <Routes>
                 <Route
                   path="/"
-                  element={
-                    <div className="flex flex-col gap-6 h-full">
-                      <div className="flex flex-col gap-3">
-                        <h1 className="text-4xl sm:text-5xl font-bold text-gray-800 tracking-tight">
-                          Welcome to Admin Portal
-                        </h1>
-                        <p className="text-gray-600">
-                          Use the sidebar to manage products, inventory, and
-                          customer orders.
-                        </p>
-                      </div>
-
-                      <div className="w-full h-[70vh] overflow-hidden">
-                        <img
-                          src={frontendAssets.banner2}
-                          alt="Admin portal hero"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    </div>
-                  }
+                  element={<Dashboard token={token} />}
                 />
                 <Route path="/add" element={<Add token={token} />} />
                 <Route path="/list" element={<List token={token} />} />
